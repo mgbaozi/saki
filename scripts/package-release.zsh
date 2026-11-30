@@ -4,7 +4,7 @@ set -euo pipefail
 
 SAKI_SCRIPT_DIR="${0:A:h}"
 SAKI_REPO_ROOT="${SAKI_SCRIPT_DIR:h}"
-SAKI_VERSION="0.5.0"
+SAKI_VERSION="0.5.1"
 SAKI_MODE="candidate"
 
 if [[ "${1:-}" == "--final" ]]; then
@@ -81,6 +81,22 @@ cp "$SAKI_REPO_ROOT/NOTICE" "$SAKI_TEMP_DIR/NOTICE"
 mkdir -p "$SAKI_TEMP_DIR/licenses"
 cp "$SAKI_REPO_ROOT/firmware/components/saki_ui/fonts/licenses/NotoSansCJK-OFL-1.1.txt" \
   "$SAKI_TEMP_DIR/licenses/NotoSansCJK-OFL-1.1.txt"
+cp "$SAKI_IDF_PATH/LICENSE" "$SAKI_TEMP_DIR/licenses/ESP-IDF-LICENSE.txt"
+cp "$SAKI_IDF_PATH/components/bt/host/nimble/nimble/LICENSE" \
+  "$SAKI_TEMP_DIR/licenses/NimBLE-LICENSE.txt"
+cp "$SAKI_IDF_PATH/components/bt/host/nimble/nimble/NOTICE" \
+  "$SAKI_TEMP_DIR/licenses/NimBLE-NOTICE.txt"
+cp "$SAKI_IDF_PATH/components/bt/host/nimble/nimble/ext/tinycrypt/LICENSE" \
+  "$SAKI_TEMP_DIR/licenses/TinyCrypt-LICENSE.txt"
+cp "$SAKI_IDF_PATH/components/json/cJSON/LICENSE" "$SAKI_TEMP_DIR/licenses/cJSON-LICENSE.txt"
+cp "$SAKI_REPO_ROOT/firmware/managed_components/lvgl__lvgl/LICENCE.txt" \
+  "$SAKI_TEMP_DIR/licenses/LVGL-LICENSE.txt"
+cp "$SAKI_REPO_ROOT/firmware/managed_components/espressif__esp_tinyusb/LICENSE" \
+  "$SAKI_TEMP_DIR/licenses/esp_tinyusb-LICENSE.txt"
+cp "$SAKI_REPO_ROOT/firmware/managed_components/espressif__tinyusb/LICENSE" \
+  "$SAKI_TEMP_DIR/licenses/TinyUSB-LICENSE.txt"
+cp "$SAKI_REPO_ROOT/firmware/components/vendor_box3_bsp/ORIGIN.md" \
+  "$SAKI_TEMP_DIR/licenses/vendor-box3-ORIGIN.md"
 
 esptool.py --chip esp32s3 merge_bin \
   --output "$SAKI_TEMP_DIR/saki-$SAKI_VERSION-full.bin" \
@@ -167,7 +183,7 @@ SAKI_GENERATED_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     dependencies.lock \
     LICENSE \
     NOTICE \
-    licenses/NotoSansCJK-OFL-1.1.txt \
+    licenses/* \
     BUILD-INFO.txt \
     README.md > SHA256SUMS
   shasum -a 256 -c SHA256SUMS

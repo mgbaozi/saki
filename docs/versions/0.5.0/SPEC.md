@@ -41,16 +41,7 @@ Codex / Claude Code 原生 hooks
 - 未注册 source、未知事件、非法身份、父/子会话事件和越界输入继续 fail closed；观察 hook
   正常错误路径必须静默、快速且不阻塞 Agent。
 
-### USB 优先的跨电脑边界（发布后修正，尚未发布）
-
-USB 优先由设备上的权威 transport 决定，与 BLE Host 是否能在本机枚举到 USB 无关。
-USB 握手和完整快照成功提交后，设备暂停 BLE 广播、拒绝新的 BLE 连接并断开已有 BLE
-连接；在 USB 断线/心跳超时后的两秒宽限期内继续保持这一限制。宽限结束后恢复 BLE，
-仍遵守已有绑定、K2 暂停和配对窗口规则；仅插入 USB 线或完成 hello 不抢占 BLE。
-
-USB 权威快照显示期间，自动 `BLE ready`、连接中和已连接提示不得覆盖主屏；USB 接管前
-排队或显示中的同类提示也须清除。K2 手动操作提示继续可见。该修正不改变 NDJSON、
-capability、ACK 或 session/seq 契约，兼容现有 Host；需要更新设备固件才能生效。
+后续 USB/BLE 修复已归档到 [0.5.1](../0.5.1/SPEC.md)，不属于 0.5.0 的发布内容。
 
 ## 3. AdapterSpec 注册表
 

@@ -17,7 +17,7 @@ scripts/build-firmware-profile.zsh release
 
 The profiles generate independent `firmware/build-dev/sdkconfig` and
 `firmware/build-release/sdkconfig` files. The developer image reports
-`0.5.0-dev`; the formal 0.5.0 release profile reports `0.5.0`. Do not run
+`0.5.1-dev`; the formal 0.5.1 release profile reports `0.5.1`. Do not run
 `idf.py set-target`: the reviewed ESP32-S3 board configuration is loaded from
 `config/sdkconfig.vendor`.
 
@@ -56,3 +56,9 @@ without product-specific firmware branches while retaining the 0.4.5 downgrade
 path. Device-side theme packs map semantic states to static art and optional copy;
 the protocol never carries character assets. See the
 [0.5.0 task record](../docs/versions/0.5.0/TASKS.md) for the frozen release evidence.
+
+## 0.5.1 USB priority fix
+
+USB authority and its two-second reconnect grace now suspend BLE advertising and
+connections. Automatic BLE notices cannot cover the USB view. See the
+[0.5.1 task record](../docs/versions/0.5.1/TASKS.md) for validation and known limits.

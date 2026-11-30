@@ -13,7 +13,7 @@ scripts/check.zsh
 host/.venv/bin/saki-host demo
 ```
 
-The package version is `0.5.0`. USB remains available without
+The package version is `0.5.1`. USB remains available without
 Bluetooth dependencies. For BLE development on macOS, install the optional
 extra and complete first pairing in the foreground:
 
@@ -72,3 +72,10 @@ choosing user or explicit project scope once. `saki-host sessions list` reads th
 latest checkpoint; `sessions forget <id|all>` requests display-only cleanup.
 See the [0.5.0 guide](../docs/versions/0.5.0/USER_GUIDE.md) for configuration preservation,
 source limitations and troubleshooting.
+
+## 0.5.1 USB priority fix
+
+The fix is enforced on the device, including when USB is connected to another Mac.
+Update the firmware to 0.5.1; upgrading the Host alone cannot fix older firmware.
+The NDJSON protocol and verified BLE binding stay compatible. See the
+[0.5.1 upgrade guide](../docs/versions/0.5.1/USER_GUIDE.md).
