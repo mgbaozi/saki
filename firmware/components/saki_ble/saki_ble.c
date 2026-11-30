@@ -78,6 +78,8 @@ static bool s_subscribed;
 static bool s_ready_notified;
 static bool s_bond_present;
 static bool s_manual_paused;
+static bool s_usb_priority;
+static bool s_usb_priority_changed;
 static bool s_pairing_window;
 static uint64_t s_pairing_deadline_ms;
 static int s_notify_status;
@@ -248,6 +250,7 @@ static void saki_ble_refresh_advertising(void)
     bool synced;
     bool bond_present;
     bool manual_paused;
+    bool usb_priority;
     bool pairing_window;
     uint64_t pairing_deadline_ms;
     int rc;
@@ -257,6 +260,7 @@ static void saki_ble_refresh_advertising(void)
     synced = s_synced;
     bond_present = s_bond_present;
     manual_paused = s_manual_paused;
+    usb_priority = s_usb_priority;
     pairing_window = s_pairing_window;
     pairing_deadline_ms = s_pairing_deadline_ms;
     portEXIT_CRITICAL(&s_state_lock);
@@ -266,6 +270,9 @@ static void saki_ble_refresh_advertising(void)
     }
     if (ble_gap_adv_active()) {
         (void)ble_gap_adv_stop();
+    }
+    if (usb_priority) {
+        return;
     }
     if (bond_present && manual_paused) {
         ESP_LOGI(TAG, "BLE advertising paused by K2");
@@ -334,11 +341,11 @@ static void saki_ble_maybe_report_ready(void)
     bool connecting = false;
 
     portENTER_CRITICAL(&s_state_lock);
-    if (s_conn_handle != BLE_HS_CONN_HANDLE_NONE && s_secure &&
+    if (!s_usb_priority && s_conn_handle != BLE_HS_CONN_HANDLE_NONE && s_secure &&
         s_subscribed && !s_ready_notified) {
         s_ready_notified = true;
         notify_ready = true;
-    } else if (s_conn_handle != BLE_HS_CONN_HANDLE_NONE &&
+    } else if (!s_usb_priority && s_conn_handle != BLE_HS_CONN_HANDLE_NONE &&
                !s_ready_notified) {
         connecting = true;
     }
@@ -518,6 +525,23 @@ static void saki_ble_worker(void *argument)
     (void)argument;
 
     while (true) {
+        /* Reconcile persistent state rather than enqueueing a lossy control
+         * event. Only this worker stops advertising or an existing BLE link. */
+        bool priority_changed;
+        bool usb_priority;
+        uint16_t conn_handle;
+        portENTER_CRITICAL(&s_state_lock);
+        priority_changed = s_usb_priority_changed;
+        s_usb_priority_changed = false;
+        usb_priority = s_usb_priority;
+        conn_handle = s_conn_handle;
+        portEXIT_CRITICAL(&s_state_lock);
+        if (priority_changed) {
+            if (usb_priority && conn_handle != BLE_HS_CONN_HANDLE_NONE) {
+                (void)ble_gap_terminate(conn_handle, BLE_ERR_REM_USER_CONN_TERM);
+            }
+            saki_ble_refresh_advertising();
+        }
         if (xQueueReceive(s_control_queue, &control, 0) == pdTRUE) {
             switch (control.type) {
             case SAKI_BLE_CONTROL_REFRESH:
@@ -639,6 +663,9 @@ static int saki_ble_gap_event(struct ble_gap_event *event, void *argument)
             authorized = saki_ble_peer_is_bonded(&description.peer_id_addr);
         }
         portENTER_CRITICAL(&s_state_lock);
+        /* Recheck under the same lock as publication: USB may have taken
+         * authority while the peer's stored bond was being checked. */
+        authorized = authorized && !s_usb_priority && !s_manual_paused;
         if (authorized) {
             s_conn_handle = event->connect.conn_handle;
             s_secure = description.sec_state.encrypted &&
@@ -939,6 +966,16 @@ esp_err_t saki_ble_disconnect(void)
     return xQueueSend(s_control_queue, &control, 0) == pdTRUE
                ? ESP_OK
                : ESP_ERR_NO_MEM;
+}
+
+void saki_ble_set_usb_priority(bool active)
+{
+    portENTER_CRITICAL(&s_state_lock);
+    if (s_usb_priority != active) {
+        s_usb_priority = active;
+        s_usb_priority_changed = true;
+    }
+    portEXIT_CRITICAL(&s_state_lock);
 }
 
 bool saki_ble_ready(void)

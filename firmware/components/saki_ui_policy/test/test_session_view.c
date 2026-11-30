@@ -9,6 +9,33 @@
 #define CHECK(condition) do { if (!(condition)) return __LINE__; } while (0)
 static saki_display_snapshot_t display;
 
+static int usb_ble_notice_contract(void)
+{
+    saki_state_snapshot_t snapshot;
+    saki_state_snapshot_init(&snapshot);
+    /* Cover queued notices after USB takeover, including an idle/empty view.
+     * The same connected snapshot is retained during the two-second grace. */
+    snapshot.connected = true;
+    strcpy(snapshot.transport, "USB");
+    for (int notice = SAKI_UI_BLE_NO_BOND; notice <= SAKI_UI_BLE_UNAVAILABLE; ++notice) {
+        bool automatic = notice == SAKI_UI_BLE_WAITING ||
+                         notice == SAKI_UI_BLE_CONNECTING ||
+                         notice == SAKI_UI_BLE_CONNECTED;
+        snapshot.state = SAKI_AGENT_IDLE;
+        CHECK(saki_ui_policy_ble_notice_allowed(notice, &snapshot) == !automatic);
+        snapshot.state = SAKI_AGENT_WORKING;
+        CHECK(saki_ui_policy_ble_notice_allowed(notice, &snapshot) == !automatic);
+    }
+    snapshot.connected = false;
+    CHECK(saki_ui_policy_ble_notice_allowed(SAKI_UI_BLE_WAITING, &snapshot));
+    CHECK(saki_ui_policy_ble_notice_allowed(SAKI_UI_BLE_CONNECTING, &snapshot));
+    CHECK(saki_ui_policy_ble_notice_allowed(SAKI_UI_BLE_CONNECTED, &snapshot));
+    snapshot.connected = true;
+    strcpy(snapshot.transport, "BLE");
+    CHECK(saki_ui_policy_ble_notice_allowed(SAKI_UI_BLE_CONNECTED, &snapshot));
+    return 0;
+}
+
 static int selection_contract(void)
 {
     saki_session_view_t view = {0};
@@ -65,6 +92,7 @@ static int selection_contract(void)
 int main(void)
 {
     int result = selection_contract();
+    if (!result) result = usb_ble_notice_contract();
     if (result) fprintf(stderr, "selection contract failed at line %d\n", result);
     return result ? 1 : 0;
 }
@@ -72,5 +100,9 @@ int main(void)
 TEST_CASE("latest submission and temporary session browsing", "[saki][ui-policy]")
 {
     TEST_ASSERT_EQUAL(0, selection_contract());
+}
+TEST_CASE("automatic BLE notices cannot cover USB; K2 notices remain visible", "[saki][ui-policy]")
+{
+    TEST_ASSERT_EQUAL(0, usb_ble_notice_contract());
 }
 #endif

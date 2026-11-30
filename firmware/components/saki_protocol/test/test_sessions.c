@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "esp_timer.h"
 #include "saki_protocol.h"
 #ifndef SAKI_NATIVE_TEST
 #include "unity.h"
@@ -19,7 +20,8 @@ static char response[2048];
 static unsigned commits;
 static bool fail_apply;
 #ifdef SAKI_NATIVE_TEST
-static int64_t clock_us;
+/* Exercise grace tests after startup, as Unity does on the device. */
+static int64_t clock_us = 10000000;
 int64_t esp_timer_get_time(void) { return clock_us; }
 #endif
 static esp_err_t tx(const uint8_t *data, size_t length, void *context)
@@ -90,14 +92,50 @@ static int test_commit(void)
     CHECK(commits == 0 && !manager.has_last_seq);
     fail_apply = false; feed(&usb, EMPTY);
     CHECK(commits == 1);
-    saki_transport_manager_link_down(&manager, SAKI_TRANSPORT_USB, 0);
+    uint64_t disconnected_at = (uint64_t)(esp_timer_get_time() / 1000);
+    saki_transport_manager_link_down(&manager, SAKI_TRANSPORT_USB, disconnected_at);
     feed(&ble, EMPTY); CHECK(commits == 1);
-    saki_transport_manager_tick(&manager, SAKI_TRANSPORT_USB_GRACE_MS);
+    saki_transport_manager_tick(&manager, disconnected_at + SAKI_TRANSPORT_USB_GRACE_MS);
     char next[sizeof(EMPTY)]; strcpy(next, EMPTY);
     char *seq = strstr(next, "\"seq\":1"); CHECK(seq != NULL); seq[6] = '2';
     feed(&ble, next);
     CHECK(commits == 2 && manager.active == SAKI_TRANSPORT_BLE);
     feed(&usb, EMPTY); CHECK(commits == 2);
+    return 0;
+}
+static int test_cross_host_priority(void)
+{
+    char hello[sizeof(HELLO)], frame[sizeof(EMPTY)];
+    strcpy(hello, HELLO);
+    strcpy(frame, EMPTY);
+    /* The BLE Mac has an independent logical session and sequence counter. */
+    char *session = strstr(hello, SESSION); CHECK(session != NULL);
+    session[strlen(SESSION) - 1] = '2';
+    session = strstr(frame, SESSION); CHECK(session != NULL);
+    session[strlen(SESSION) - 1] = '2';
+    reset();
+    feed(&usb, EMPTY);
+    feed(&ble, hello);
+    feed(&ble, frame);
+    CHECK(commits == 1 && manager.active == SAKI_TRANSPORT_USB);
+    CHECK(strstr(response, "busy") != NULL);
+    uint64_t disconnected_at = (uint64_t)(esp_timer_get_time() / 1000);
+    uint64_t grace_deadline = disconnected_at + SAKI_TRANSPORT_USB_GRACE_MS;
+    CHECK(!saki_transport_manager_link_down(&manager, SAKI_TRANSPORT_USB, disconnected_at));
+    CHECK(!saki_transport_manager_tick(&manager, grace_deadline - 1));
+    feed(&ble, frame);
+    CHECK(commits == 1 && manager.active == SAKI_TRANSPORT_USB);
+    CHECK(saki_transport_manager_tick(&manager, grace_deadline));
+    CHECK(manager.active == SAKI_TRANSPORT_NONE);
+    feed(&ble, frame);
+    CHECK(commits == 2 && manager.active == SAKI_TRANSPORT_BLE);
+    /* Failed USB sync must preserve BLE authority; a successful sync takes it. */
+    fail_apply = true;
+    feed(&usb, EMPTY);
+    CHECK(manager.active == SAKI_TRANSPORT_BLE);
+    fail_apply = false;
+    feed(&usb, EMPTY);
+    CHECK(manager.active == SAKI_TRANSPORT_USB);
     return 0;
 }
 static int test_invalid(void)
@@ -136,6 +174,7 @@ static int test_generic_source(void)
 int main(int argc, char **argv)
 {
     int result = test_commit(); if (!result) result = test_invalid();
+    if (!result) result = test_cross_host_priority();
     if (!result) result = test_generic_source();
     if (result) { fprintf(stderr, "contract failed at line %d\n", result); return 1; }
     if (argc >= 2) {
@@ -173,6 +212,8 @@ int main(int argc, char **argv)
 #else
 TEST_CASE("multi-session commits are atomic and isolated across peers", "[saki_protocol]")
 { TEST_ASSERT_EQUAL_INT(0, test_commit()); }
+TEST_CASE("USB authority spans different host sessions and reconnect grace", "[saki_protocol]")
+{ TEST_ASSERT_EQUAL_INT(0, test_cross_host_priority()); }
 TEST_CASE("multi-session rejects invalid bounded input without applying", "[saki_protocol]")
 { TEST_ASSERT_EQUAL_INT(0, test_invalid()); }
 TEST_CASE("generic source requires capability and bounded metadata", "[saki_protocol]")

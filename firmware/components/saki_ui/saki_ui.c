@@ -572,6 +572,9 @@ static void saki_ble_overlay_set_notice(
     uint64_t now_ms
 )
 {
+    if (!saki_ui_policy_ble_notice_allowed(message->notice, &s_current_snapshot)) {
+        return;
+    }
     s_ble_notice = message->notice;
     s_ble_notice_visible = true;
     s_ble_pairing_deadline_ms = 0;
@@ -628,7 +631,10 @@ static void saki_ble_overlay_update_button(uint64_t now_ms)
 
 static void saki_ble_overlay_tick(uint64_t now_ms)
 {
-    if (s_ble_notice_visible && now_ms >= s_ble_notice_deadline_ms) {
+    /* Also dismiss a notice queued before the USB snapshot was consumed.
+     * The connected USB snapshot remains visible throughout reconnect grace. */
+    if (s_ble_notice_visible && (now_ms >= s_ble_notice_deadline_ms ||
+        !saki_ui_policy_ble_notice_allowed(s_ble_notice, &s_current_snapshot))) {
         s_ble_notice_visible = false;
         s_ble_pairing_deadline_ms = 0;
         saki_ble_overlay_hide_if_idle();

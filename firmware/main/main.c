@@ -189,6 +189,7 @@ static saki_transport_outcome_t saki_submit_display(
     xSemaphoreTake(s_transport_mutex, portMAX_DELAY);
     saki_transport_outcome_t outcome = saki_transport_manager_submit_display(
         &s_transport_manager, transport, session, sequence, display, now_ms);
+    saki_ble_set_usb_priority(s_transport_manager.active == SAKI_TRANSPORT_USB);
     xSemaphoreGive(s_transport_mutex);
     return outcome;
 }
@@ -214,6 +215,7 @@ static saki_transport_outcome_t saki_submit_candidate(
         snapshot,
         now_ms
     );
+    saki_ble_set_usb_priority(s_transport_manager.active == SAKI_TRANSPORT_USB);
     xSemaphoreGive(s_transport_mutex);
     return outcome;
 }
@@ -244,6 +246,7 @@ static bool saki_transport_tick(uint64_t now_ms)
         &s_transport_manager,
         now_ms
     );
+    saki_ble_set_usb_priority(s_transport_manager.active == SAKI_TRANSPORT_USB);
     xSemaphoreGive(s_transport_mutex);
     return should_show_offline;
 }

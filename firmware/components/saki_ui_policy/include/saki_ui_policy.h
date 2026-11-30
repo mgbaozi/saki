@@ -11,6 +11,22 @@
 extern "C" {
 #endif
 
+typedef enum {
+    SAKI_UI_BLE_NO_BOND = 0,
+    SAKI_UI_BLE_ALREADY_BONDED,
+    SAKI_UI_BLE_PAUSED,
+    SAKI_UI_BLE_WAITING,
+    SAKI_UI_BLE_PAIRING_WINDOW,
+    SAKI_UI_BLE_CONNECTING,
+    SAKI_UI_BLE_CONNECTED,
+    SAKI_UI_BLE_BONDS_CLEARED,
+    SAKI_UI_BLE_PAIRING_EXPIRED,
+    SAKI_UI_BLE_UNAVAILABLE,
+} saki_ui_ble_notice_t;
+
+bool saki_ui_policy_ble_notice_allowed(
+    saki_ui_ble_notice_t notice, const saki_state_snapshot_t *snapshot);
+
 typedef struct {
     uint8_t active_percent;
     uint8_t idle_percent;

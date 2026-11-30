@@ -3,6 +3,16 @@
 #include <stdio.h>
 #include <string.h>
 
+bool saki_ui_policy_ble_notice_allowed(
+    saki_ui_ble_notice_t notice, const saki_state_snapshot_t *snapshot)
+{
+    bool automatic = notice == SAKI_UI_BLE_WAITING ||
+                     notice == SAKI_UI_BLE_CONNECTING ||
+                     notice == SAKI_UI_BLE_CONNECTED;
+    return !automatic || snapshot == NULL || !snapshot->connected ||
+           strcmp(snapshot->transport, "USB") != 0;
+}
+
 static bool saki_ui_append(char *buffer, size_t capacity, size_t *length, const char *text)
 {
     int written;

@@ -64,6 +64,9 @@ esp_err_t saki_ble_transmit(
 
 esp_err_t saki_ble_button_event(saki_button_event_t event);
 esp_err_t saki_ble_disconnect(void);
+/* Called after arbitration, including the USB reconnect grace period.
+ * Safe before startup; does not change the user's K2 pause or stored bond. */
+void saki_ble_set_usb_priority(bool active);
 bool saki_ble_ready(void);
 bool saki_ble_bond_present(void);
 bool saki_ble_pairing_window_open(void);
